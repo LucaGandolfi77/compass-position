@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Compass Navigator</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            height: 100vh;
+            overflow: hidden;
+            color: white;
+        }
+
+        .container {
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .header {
+            background: rgba(0,0,0,0.3);
+            padding: 15px;
+            text-align: center;
+            backdrop-filter: blur(10px);
+        }
+
+        .header h1 {
+            font-size: 24px;
+            font-weight: 600;
+            margin-bottom: 5px;
+        }
+
+        .status {
+            font-size: 14px;
+            opacity: 0.9;
+        }
+
+        .main-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .map-container {
+            flex: 1;
+            position: relative;
+            border-top: 2px solid rgba(255,255,255,0.2);
+        }
+
+        #map {
+            width: 100%;
+            height: 100%;
+        }
+
+        .compass-section {
+            background: rgba(0,0,0,0.4);
+            padding: 20px;
+            text-align: center;
+            backdrop-filter: blur(15px);
+            border-top: 2px solid rgba(255,255,255,0.2);
+        }
+
+        .compass-container {
+            position: relative;
+            width: 200px;
+            height: 200px;
+            margin: 0 auto 20px;
+        }
+
+        .compass-background {
+            width: 200px;
+            height: 200px;
+            border-radius: 50%;
+            background: radial-gradient(circle, #2c3e50, #34495e);
+            border: 4px solid rgba(255,255,255,0.3);
+            position: relative;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+
+        .compass-face {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            width: 172px;
+            height: 172px;
+            border-radius: 50%;
+            background: radial-gradient(circle, #34495e, #2c3e50);
+        }
+
+        .compass-needle {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 4px;
+            height: 80px;
+            background: linear-gradient(to bottom, #e74c3c 0%, #e74c3c 45%, #3498db 55%, #3498db 100%);
+            transform-origin: 50% 50%;
+            transform: translate(-50%, -50%);
+            border-radius: 2px;
+            transition: transform 0.3s ease-out;
+            box-shadow: 0 0 10px rgba(231, 76, 60, 0.8);
+        }
+
+        .compass-center {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 20px;
+            height: 20px;
+            background: radial-gradient(circle, #f39c12, #e67e22);
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            border: 2px solid rgba(255,255,255,0.6);
+            z-index: 10;
+        }
+
+        .compass-directions {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+
+        .direction {
+            position: absolute;
+            color: white;
+            font-weight: bold;
+            font-size: 18px;
+        }
+
+        .direction.n { top: 5px; left: 50%; transform: translateX(-50%); }
+        .direction.e { right: 10px; top: 50%; transform: translateY(-50%); }
+        .direction.s { bottom: 5px; left: 50%; transform: translateX(-50%); }
+        .direction.w { left: 10px; top: 50%; transform: translateY(-50%); }
+
+        .info-panel {
+            margin-top: 15px;
+        }
+
+        .info-item {
+            margin: 8px 0;
+            font-size: 16px;
+        }
+
+        .distance {
+            color: #3498db;
+            font-weight: bold;
+        }
+
+        .bearing {
+            color: #e74c3c;
+            font-weight: bold;
+        }
+
+        .controls {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+            justify-content: center;
+        }
+
+        .btn {
+            background: rgba(52, 152, 219, 0.8);
+            border: none;
+            padding: 12px 24px;
+            border-radius: 25px;
+            color: white;
+            font-weight: 600;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.2);
+        }
+
+        .btn:hover {
+            background: rgba(52, 152, 219, 1);
+            transform: translateY(-2px);
+        }
+
+        .btn:disabled {
+            background: rgba(127, 140, 141, 0.5);
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .error {
+            background: rgba(231, 76, 60, 0.8);
+            padding: 10px;
+            margin: 10px;
+            border-radius: 10px;
+            text-align: center;
+            font-size: 14px;
+        }
+
+        .loading {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 200px;
+        }
+
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 4px solid rgba(255,255,255,0.3);
+            border-top: 4px solid white;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .pulse {
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.7; }
+            100% { opacity: 1; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🧭 Compass Navigator</h1>
+            <div class="status" id="status">Tocca sulla mappa per selezionare una destinazione</div>
+        </div>
+
+        <div class="main-content">
+            <div class="map-container">
+                <div id="map"></div>
+            </div>
+
+            <div class="compass-section">
+                <div class="compass-container">
+                    <div class="compass-background">
+                        <div class="compass-face">
+                            <div class="compass-directions">
+                                <div class="direction n">N</div>
+                                <div class="direction e">E</div>
+                                <div class="direction s">S</div>
+                                <div class="direction w">W</div>
+                            </div>
+                        </div>
+                        <div class="compass-needle" id="needle"></div>
+                        <div class="compass-center"></div>
+                    </div>
+                </div>
+
+                <div class="info-panel">
+                    <div class="info-item">
+                        Distanza: <span class="distance" id="distance">--</span>
+                    </div>
+                    <div class="info-item">
+                        Direzione: <span class="bearing" id="bearing">--</span>
+                    </div>
+                </div>
+
+                <div class="controls">
+                    <button class="btn" id="locateBtn">📍 La Mia Posizione</button>
+                    <button class="btn" id="clearBtn" disabled>🗑️ Cancella</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        class CompassNavigator {
+            constructor() {
+                this.map = null;
+                this.userLocation = null;
+                this.targetLocation = null;
+                this.deviceOrientation = 0;
+                this.targetBearing = 0;
+                this.userMarker = null;
+                this.targetMarker = null;
+                
+                this.initMap();
+                this.requestPermissions();
+                this.bindEvents();
+            }
+
+            async initMap() {
+                // Creazione di una mappa semplice senza dipendenze esterne
+                const mapContainer = document.getElementById('map');
+                mapContainer.innerHTML = `
+                    <div style="
+                        width: 100%; 
+                        height: 100%; 
+                        background: linear-gradient(45deg, #4a90e2, #7b68ee);
+                        position: relative;
+                        cursor: crosshair;
+                        display: flex;
+                        align-items: center;
+                        justify-content: center;
+                        font-size: 18px;
+                        color: white;
+                        text-align: center;
+                        padding: 20px;
+                    " id="simpleMap">
+                        <div>
+                            <div style="font-size: 48px; margin-bottom: 10px;">🗺️</div>
+                            <div>Tocca qui per selezionare una destinazione</div>
+                            <div style="font-size: 14px; margin-top: 10px; opacity: 0.8;">
+                                (Mappa simulata - tocca ovunque)
+                            </div>
+                        </div>
+                    </div>
+                `;
+
+                document.getElementById('simpleMap').addEventListener('click', (e) => {
+                    this.handleMapClick(e);
+                });
+            }
+
+            async requestPermissions() {
+                try {
+                    // Richiesta permessi per geolocalizzazione
+                    if ('geolocation' in navigator) {
+                        navigator.geolocation.getCurrentPosition(
+                            (position) => {
+                                this.userLocation = {
+                                    lat: position.coords.latitude,
+                                    lng: position.coords.longitude
+                                };
+                                this.updateStatus('Posizione trovata! Tocca sulla mappa per selezionare una destinazione.');
+                            },
+                            (error) => {
+                                this.showError('Errore geolocalizzazione: ' + error.message);
+                            }
+                        );
+                    }
+
+                    // Richiesta permessi per orientamento dispositivo
+                    if ('DeviceOrientationEvent' in window) {
+                        if (typeof DeviceOrientationEvent.requestPermission === 'function') {
+                            // iOS 13+
+                            const permission = await DeviceOrientationEvent.requestPermission();
+                            if (permission === 'granted') {
+                                this.startCompass();
+                            } else {
+                                this.showError('Permesso bussola negato');
+                            }
+                        } else {
+                            // Altri browser
+                            this.startCompass();
+                        }
+                    }
+                } catch (error) {
+                    this.showError('Errore permessi: ' + error.message);
+                }
+            }
+
+            startCompass() {
+                window.addEventListener('deviceorientationabsolute', (e) => {
+                    this.deviceOrientation = e.alpha || 0;
+                    this.updateCompass();
+                });
+
+                // Fallback per dispositivi che non supportano deviceorientationabsolute
+                window.addEventListener('deviceorientation', (e) => {
+                    if (!this.deviceOrientation) {
+                        this.deviceOrientation = e.alpha || 0;
+                        this.updateCompass();
+                    }
+                });
+            }
+
+            handleMapClick(event) {
+                if (!this.userLocation) {
+                    this.showError('Attendi che la tua posizione venga rilevata');
+                    return;
+                }
+
+                // Simula coordinate casuali per la demo
+                const rect = event.target.getBoundingClientRect();
+                const x = (event.clientX - rect.left) / rect.width;
+                const y = (event.clientY - rect.top) / rect.height;
+                
+                // Converti in coordinate geografiche simulate
+                this.targetLocation = {
+                    lat: this.userLocation.lat + (y - 0.5) * 0.1,
+                    lng: this.userLocation.lng + (x - 0.5) * 0.1
+                };
+
+                this.updateMapMarkers();
+                this.calculateBearing();
+                this.updateCompass();
+                document.getElementById('clearBtn').disabled = false;
+                this.updateStatus('Destinazione selezionata! Segui la freccia rossa della bussola.');
+            }
+
+            updateMapMarkers() {
+                const mapDiv = document.getElementById('simpleMap');
+                
+                // Rimuovi marker esistenti
+                const existingMarkers = mapDiv.querySelectorAll('.marker');
+                existingMarkers.forEach(marker => marker.remove());
+
+                // Aggiungi marker destinazione
+                const targetMarker = document.createElement('div');
+                targetMarker.className = 'marker';
+                targetMarker.style.cssText = `
+                    position: absolute;
+                    top: 50%;
+                    left: 50%;
+                    transform: translate(-50%, -50%);
+                    font-size: 30px;
+                    z-index: 10;
+                    animation: pulse 1.5s infinite;
+                `;
+                targetMarker.innerHTML = '🎯';
+                mapDiv.appendChild(targetMarker);
+
+                // Aggiungi indicazione posizione utente
+                const userMarker = document.createElement('div');
+                userMarker.className = 'marker';
+                userMarker.style.cssText = `
+                    position: absolute;
+                    bottom: 20px;
+                    left: 20px;
+                    font-size: 24px;
+                    background: rgba(0,0,0,0.5);
+                    padding: 5px;
+                    border-radius: 50%;
+                `;
+                userMarker.innerHTML = '📍';
+                mapDiv.appendChild(userMarker);
+
+                mapDiv.innerHTML = `
+                    <div style="
+                        position: absolute;
+                        top: 50%;
+                        left: 50%;
+                        transform: translate(-50%, -50%);
+                        font-size: 30px;
+                        animation: pulse 1.5s infinite;
+                        z-index: 10;
+                    ">🎯</div>
+                    <div style="
+                        position: absolute;
+                        bottom: 20px;
+                        left: 20px;
+                        font-size: 24px;
+                        background: rgba(0,0,0,0.5);
+                        padding: 8px;
+                        border-radius: 50%;
+                    ">📍</div>
+                    <div style="
+                        position: absolute;
+                        top: 20px;
+                        left: 50%;
+                        transform: translateX(-50%);
+                        background: rgba(0,0,0,0.7);
+                        padding: 10px;
+                        border-radius: 20px;
+                        font-size: 14px;
+                    ">Destinazione selezionata!</div>
+                `;
+            }
+
+            calculateBearing() {
+                if (!this.userLocation || !this.targetLocation) return;
+
+                const lat1 = this.toRadians(this.userLocation.lat);
+                const lat2 = this.toRadians(this.targetLocation.lat);
+                const deltaLng = this.toRadians(this.targetLocation.lng - this.userLocation.lng);
+
+                const y = Math.sin(deltaLng) * Math.cos(lat2);
+                const x = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(deltaLng);
+
+                this.targetBearing = (this.toDegrees(Math.atan2(y, x)) + 360) % 360;
+
+                // Calcola distanza
+                const distance = this.calculateDistance();
+                document.getElementById('distance').textContent = distance;
+                document.getElementById('bearing').textContent = Math.round(this.targetBearing) + '°';
+            }
+
+            calculateDistance() {
+                if (!this.userLocation || !this.targetLocation) return '--';
+
+                const R = 6371; // Raggio della Terra in km
+                const lat1 = this.toRadians(this.userLocation.lat);
+                const lat2 = this.toRadians(this.targetLocation.lat);
+                const deltaLat = this.toRadians(this.targetLocation.lat - this.userLocation.lat);
+                const deltaLng = this.toRadians(this.targetLocation.lng - this.userLocation.lng);
+
+                const a = Math.sin(deltaLat/2) * Math.sin(deltaLat/2) +
+                         Math.cos(lat1) * Math.cos(lat2) *
+                         Math.sin(deltaLng/2) * Math.sin(deltaLng/2);
+                const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+
+                const distance = R * c;
+
+                if (distance < 1) {
+                    return Math.round(distance * 1000) + 'm';
+                } else {
+                    return distance.toFixed(1) + 'km';
+                }
+            }
+
+            updateCompass() {
+                if (this.targetLocation) {
+                    // Calcola l'angolo della freccia: bearing target - orientamento dispositivo
+                    const compassAngle = this.targetBearing - this.deviceOrientation;
+                    const needle = document.getElementById('needle');
+                    needle.style.transform = `translate(-50%, -50%) rotate(${compassAngle}deg)`;
+                }
+            }
+
+            bindEvents() {
+                document.getElementById('locateBtn').addEventListener('click', () => {
+                    this.updateUserLocation();
+                });
+
+                document.getElementById('clearBtn').addEventListener('click', () => {
+                    this.clearTarget();
+                });
+            }
+
+            updateUserLocation() {
+                this.updateStatus('Aggiornamento posizione...');
+                navigator.geolocation.getCurrentPosition(
+                    (position) => {
+                        this.userLocation = {
+                            lat: position.coords.latitude,
+                            lng: position.coords.longitude
+                        };
+                        this.updateStatus('Posizione aggiornata!');
+                        if (this.targetLocation) {
+                            this.calculateBearing();
+                            this.updateCompass();
+                        }
+                    },
+                    (error) => {
+                        this.showError('Errore aggiornamento posizione: ' + error.message);
+                    }
+                );
+            }
+
+            clearTarget() {
+                this.targetLocation = null;
+                this.targetBearing = 0;
+                document.getElementById('distance').textContent = '--';
+                document.getElementById('bearing').textContent = '--';
+                document.getElementById('clearBtn').disabled = true;
+                
+                const needle = document.getElementById('needle');
+                needle.style.transform = 'translate(-50%, -50%) rotate(0deg)';
+                
+                this.initMap();
+                this.updateStatus('Destinazione cancellata. Tocca sulla mappa per selezionarne una nuova.');
+            }
+
+            updateStatus(message) {
+                document.getElementById('status').textContent = message;
+            }
+
+            showError(message) {
+                const errorDiv = document.createElement('div');
+                errorDiv.className = 'error';
+                errorDiv.textContent = message;
+                document.querySelector('.container').appendChild(errorDiv);
+
+                setTimeout(() => {
+                    errorDiv.remove();
+                }, 5000);
+            }
+
+            toRadians(degrees) {
+                return degrees * (Math.PI / 180);
+            }
+
+            toDegrees(radians) {
+                return radians * (180 / Math.PI);
+            }
+        }
+
+        // Avvia l'applicazione quando il DOM è caricato
+        document.addEventListener('DOMContentLoaded', () => {
+            new CompassNavigator();
+        });
+    </script>
+</body>
+</html>
